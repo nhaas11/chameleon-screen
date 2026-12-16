@@ -36,6 +36,8 @@ private:
     QLineEdit *m_message = nullptr;
     QPushButton *m_backgroundColor = nullptr;
     QPushButton *m_textColor = nullptr;
+    QWidget *m_geckoRow = nullptr;
+    class QComboBox *m_geckoSize = nullptr;
     QLineEdit *m_folder = nullptr;
     QSpinBox *m_minutes = nullptr;
     QCheckBox *m_enabled = nullptr;

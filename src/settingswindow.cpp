@@ -5,6 +5,7 @@
 
 #include <QCheckBox>
 #include <QColorDialog>
+#include <QComboBox>
 #include <QPainter>
 #include <QPixmap>
 #include <QCoreApplication>
@@ -120,6 +121,29 @@ SettingsWindow::SettingsWindow(QWidget *parent)
     }
     connect(m_message, &QLineEdit::editingFinished, this, &SettingsWindow::saverChanged);
 
+    m_geckoRow = new QWidget(this);
+    auto *geckoLayout = new QHBoxLayout(m_geckoRow);
+    geckoLayout->setContentsMargins(0, 0, 0, 0);
+    geckoLayout->addWidget(new QLabel(QStringLiteral("Gecko size:"), m_geckoRow));
+    m_geckoSize = new QComboBox(m_geckoRow);
+    const QList<QPair<QString, int>> sizes = {{QStringLiteral("Small"), 70}, {QStringLiteral("Normal"), 100},
+                                              {QStringLiteral("Large"), 150}, {QStringLiteral("Extra Large"), 220}};
+    for (const auto &[name, percent] : sizes) {
+        m_geckoSize->addItem(name, percent);
+    }
+    // the saved size, or the nearest one in the list
+    int nearest = 1;
+    for (int i = 0; i < sizes.size(); ++i) {
+        if (qAbs(sizes[i].second - settings.geckoSize) < qAbs(sizes[nearest].second - settings.geckoSize)) {
+            nearest = i;
+        }
+    }
+    m_geckoSize->setCurrentIndex(nearest);
+    geckoLayout->addWidget(m_geckoSize);
+    geckoLayout->addStretch();
+    right->addWidget(m_geckoRow);
+    connect(m_geckoSize, &QComboBox::currentIndexChanged, this, &SettingsWindow::saverChanged);
+
     auto *timing = new QHBoxLayout();
     m_enabled = new QCheckBox(QStringLiteral("Start the screen saver after"), this);
     m_enabled->setChecked(settings.enabled);
@@ -194,6 +218,7 @@ Settings SettingsWindow::current() const
     settings.message = message.isEmpty() ? QStringLiteral("Chameleon") : message;
     settings.backgroundColor = m_backgroundColor->property("color").toString();
     settings.textColor = m_textColor->property("color").toString();
+    settings.geckoSize = m_geckoSize->currentData().toInt();
     return settings;
 }
 
@@ -207,6 +232,7 @@ void SettingsWindow::saverChanged()
     m_description->setText(saver->description);
     m_folderRow->setVisible(saver->id == QLatin1String("photos"));
     m_messageRow->setVisible(saver->id == QLatin1String("message"));
+    m_geckoRow->setVisible(saver->id == QLatin1String("gecko"));
     setSaverContext(m_preview->rootContext(), settings, true);
     m_preview->setSource(QUrl());          // start the saver afresh (Photo Frame rereads its folder)
     m_preview->setSource(QUrl(saver->qml));

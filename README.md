@@ -9,6 +9,10 @@ screen saver fills every monitor. Any key, click or mouse movement ends it.
 ## Screen savers
 
 - **Aurora**: soft glows and translucent ribbons of colour that drift and slowly change hue.
+- **Gecko**: the screen goes dark, two green eyes blink open and a little gecko comes out of the
+  dark. Each visit is different: it climbs the wall, chases a firefly, hangs upside down or just sits
+  and stares back, then slips off an edge until the eyes open somewhere else. Its size can be Small,
+  Normal, Large or Extra Large.
 - **Drifting Clock**: a large clock and date that glide around the screen, so nothing stays in one place.
 - **Message**: your own text (at first "Chameleon") gliding across the screen at a new height on
   every pass, in the text and background colours you choose.

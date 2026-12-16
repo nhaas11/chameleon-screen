@@ -18,6 +18,10 @@ const QList<Saver> &savers()
         {QStringLiteral("aurora"), QStringLiteral("Aurora"),
          QStringLiteral("Soft ribbons and glows of colour that drift and slowly change hue."),
          QStringLiteral("qrc:/qml/Aurora.qml")},
+        {QStringLiteral("gecko"), QStringLiteral("Gecko"),
+         QStringLiteral("Two green eyes blink open in the dark and a little gecko comes out: it climbs, chases a firefly, "
+                        "hangs upside down or just sits and stares, then slips away until it shows up somewhere else."),
+         QStringLiteral("qrc:/qml/Gecko.qml")},
         {QStringLiteral("clock"), QStringLiteral("Drifting Clock"),
          QStringLiteral("A large clock and date that glide slowly around the screen, so nothing stays in one place."),
          QStringLiteral("qrc:/qml/Clock.qml")},
@@ -68,6 +72,7 @@ Settings Settings::load(const QString &file)
     if (rgb.match(background).hasMatch()) {
         settings.backgroundColor = background.toLower();
     }
+    settings.geckoSize = qBound(MinGeckoSize, ini.value(QStringLiteral("geckoSize"), settings.geckoSize).toInt(), MaxGeckoSize);
     const QString text = ini.value(QStringLiteral("textColor")).toString();
     if (rgb.match(text).hasMatch()) {
         settings.textColor = text.toLower();
@@ -86,6 +91,7 @@ bool Settings::save(const QString &file) const
     ini.setValue(QStringLiteral("message"), message.simplified().left(MaxMessageLength));
     ini.setValue(QStringLiteral("backgroundColor"), backgroundColor);
     ini.setValue(QStringLiteral("textColor"), textColor);
+    ini.setValue(QStringLiteral("geckoSize"), qBound(MinGeckoSize, geckoSize, MaxGeckoSize));
     ini.sync();
     return ini.status() == QSettings::NoError;
 }

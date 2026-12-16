@@ -19,6 +19,7 @@ void setSaverContext(QQmlContext *context, const Settings &settings, bool previe
                                 settings.message.isEmpty() ? QStringLiteral("Chameleon") : settings.message);
     context->setContextProperty(QStringLiteral("backgroundColor"), settings.backgroundColor);
     context->setContextProperty(QStringLiteral("textColor"), settings.textColor);
+    context->setContextProperty(QStringLiteral("geckoScale"), settings.geckoSize / 100.0);
 }
 
 SaverSession::SaverSession(const Settings &settings, QObject *parent)

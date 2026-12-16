@@ -30,6 +30,10 @@ struct Settings {
 
     static constexpr int MaxMessageLength = 200;
 
+    int geckoSize = 100;          // Gecko's size in percent of normal
+    static constexpr int MinGeckoSize = 50;
+    static constexpr int MaxGeckoSize = 300;
+
     static QString path();        // ~/.config/chameleon-screen/settings.ini
     static Settings load(const QString &file = path());
     bool save(const QString &file = path()) const;

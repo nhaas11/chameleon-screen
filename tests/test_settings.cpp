@@ -59,6 +59,20 @@ int main(int argc, char **argv)
     }
     CHECK(settings.save(file));
 
+    // Gecko size: normal by default, kept, and clamped to 50-300 %
+    CHECK(defaults.geckoSize == 100);
+    {
+        Settings big;
+        big.geckoSize = 220;
+        CHECK(big.save(file));
+        CHECK(Settings::load(file).geckoSize == 220);
+        QSettings ini(file, QSettings::IniFormat);
+        ini.setValue(QStringLiteral("geckoSize"), 5000);
+        ini.sync();
+        CHECK(Settings::load(file).geckoSize == Settings::MaxGeckoSize);
+    }
+    CHECK(settings.save(file));
+
     // Out-of-range minutes are clamped; an unknown saver falls back to Aurora
     {
         QSettings ini(file, QSettings::IniFormat);
@@ -70,7 +84,8 @@ int main(int argc, char **argv)
     CHECK(odd.saver == QLatin1String("aurora"));
 
     // Every saver has a name, a description and its QML in the resources
-    CHECK(savers().size() == 4);
+    CHECK(savers().size() == 5);
+    CHECK(saverById(QStringLiteral("gecko")) != nullptr);
     CHECK(saverById(QStringLiteral("message")) != nullptr);
     for (const Saver &saver : savers()) {
         CHECK(!saver.name.isEmpty() && !saver.description.isEmpty());
