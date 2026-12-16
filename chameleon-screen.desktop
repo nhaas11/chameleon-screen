@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Chameleon Screen
+GenericName=Screen Savers
+Comment=Screen savers for KDE Plasma
+Exec=chameleon-screen
+Icon=chameleon-screen
+Terminal=false
+Categories=Settings;DesktopSettings;Qt;KDE;
+Keywords=chameleon;screen saver;screensaver;idle;clock;photos;slideshow;aurora;
+StartupNotify=true

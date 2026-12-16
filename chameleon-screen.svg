@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0c2d2f"/>
+  <!-- a monitor showing soft ribbons of colour -->
+  <defs>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5fd4a0" stop-opacity="0.2"/>
+      <stop offset="0.5" stop-color="#5fd4a0"/>
+      <stop offset="1" stop-color="#7cc7ff" stop-opacity="0.3"/>
+    </linearGradient>
+    <clipPath id="glass"><rect x="11" y="13" width="42" height="27" rx="2"/></clipPath>
+  </defs>
+  <rect x="9" y="11" width="46" height="31" rx="4" fill="#9be7c4"/>
+  <rect x="11" y="13" width="42" height="27" rx="2" fill="#03140f"/>
+  <g clip-path="url(#glass)">
+    <path d="M8 30 C20 18 32 36 56 22 L56 28 C34 42 20 26 8 36 Z" fill="url(#ribbon)"/>
+    <path d="M8 22 C22 30 36 14 56 30 L56 33 C36 20 22 36 8 26 Z" fill="#7cc7ff" fill-opacity="0.45"/>
+  </g>
+  <rect x="28" y="42" width="8" height="6" fill="#9be7c4"/>
+  <rect x="21" y="48" width="22" height="4" rx="2" fill="#5fd4a0"/>
+</svg>

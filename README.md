@@ -1,0 +1,43 @@
+# Chameleon Screen
+
+Part of [Chameleon Tweaks](https://github.com/nhaas11/chameleon-tweaks): everyday system settings for openSUSE.
+
+Screen savers for KDE Plasma 6. Plasma can dim, lock and turn off the screen, but it has no screen
+savers; Chameleon Screen adds them. After the minutes you choose without keyboard or mouse use, a
+screen saver fills every monitor. Any key, click or mouse movement ends it.
+
+## Screen savers
+
+- **Aurora**: soft glows and translucent ribbons of colour that drift and slowly change hue.
+- **Drifting Clock**: a large clock and date that glide around the screen, so nothing stays in one place.
+- **Photo Frame**: pictures from a folder you choose (your Pictures folder at first), in random order,
+  each zooming in slowly and cross-fading to the next. JPEG, PNG, WebP, AVIF and HEIC.
+
+## Use
+
+Open **Chameleon Screen** from the application menu. Pick a screen saver to see it in the preview,
+or press **Preview Full Screen**. Tick **Start the screen saver after**, choose the minutes and press
+**Apply**. It starts at once and after every login.
+
+- It doesn't start while something keeps the screen on, such as a video playing in a browser or a
+  game, and it closes when the screen locks.
+- Plasma's lock screen and screen turn-off still come at the times set in System Settings. If Plasma
+  locks the screen before the screen saver would start, the window says so.
+- From a terminal: `chameleon-screen --preview aurora` (or `clock`, `photos`) shows one at once.
+
+## How it works
+
+`chameleon-screen --watch` runs from `~/.config/autostart/chameleon-screen-watcher.desktop` (Apply
+writes or removes it). It uses KDE's idle detection (KIdleTime), asks Plasma's power management
+whether anything keeps the screen on, and asks the lock screen whether it is active. The screen savers
+are Qt Quick (QML) scenes, one full-screen window per monitor. Settings are in
+`~/.config/chameleon-screen/settings.ini`.
+
+## Build
+
+```sh
+sudo zypper install cmake gcc-c++ kf6-extra-cmake-modules kf6-kconfig-devel kf6-kidletime-devel qt6-base-devel qt6-declarative-devel
+cmake -S . -B build -DBUILD_TESTING=ON && cmake --build build && (cd build && ctest)
+```
+
+Not an official openSUSE or KDE product. MIT License.
