@@ -5,6 +5,7 @@
 #include <KConfigGroup>
 
 #include <QDir>
+#include <QRegularExpression>
 #include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
@@ -20,6 +21,9 @@ const QList<Saver> &savers()
         {QStringLiteral("clock"), QStringLiteral("Drifting Clock"),
          QStringLiteral("A large clock and date that glide slowly around the screen, so nothing stays in one place."),
          QStringLiteral("qrc:/qml/Clock.qml")},
+        {QStringLiteral("message"), QStringLiteral("Message"),
+         QStringLiteral("Your own text gliding across the screen, a new height each time, on the background colour you choose."),
+         QStringLiteral("qrc:/qml/Message.qml")},
         {QStringLiteral("photos"), QStringLiteral("Photo Frame"),
          QStringLiteral("Your pictures from a folder, one after another, with a slow zoom and cross-fade."),
          QStringLiteral("qrc:/qml/Photos.qml")},
@@ -54,6 +58,20 @@ Settings Settings::load(const QString &file)
     }
     settings.minutes = qBound(MinMinutes, ini.value(QStringLiteral("minutes"), settings.minutes).toInt(), MaxMinutes);
     settings.photoFolder = ini.value(QStringLiteral("photoFolder")).toString();
+    const QString message = ini.value(QStringLiteral("message")).toString().simplified();
+    if (!message.isEmpty()) {
+        settings.message = message.left(MaxMessageLength);
+    }
+    // Only #rrggbb colours are kept; anything else keeps the default
+    static const QRegularExpression rgb(QStringLiteral("^#[0-9a-fA-F]{6}$"));
+    const QString background = ini.value(QStringLiteral("backgroundColor")).toString();
+    if (rgb.match(background).hasMatch()) {
+        settings.backgroundColor = background.toLower();
+    }
+    const QString text = ini.value(QStringLiteral("textColor")).toString();
+    if (rgb.match(text).hasMatch()) {
+        settings.textColor = text.toLower();
+    }
     return settings;
 }
 
@@ -65,6 +83,9 @@ bool Settings::save(const QString &file) const
     ini.setValue(QStringLiteral("saver"), saver);
     ini.setValue(QStringLiteral("minutes"), qBound(MinMinutes, minutes, MaxMinutes));
     ini.setValue(QStringLiteral("photoFolder"), photoFolder);
+    ini.setValue(QStringLiteral("message"), message.simplified().left(MaxMessageLength));
+    ini.setValue(QStringLiteral("backgroundColor"), backgroundColor);
+    ini.setValue(QStringLiteral("textColor"), textColor);
     ini.sync();
     return ini.status() == QSettings::NoError;
 }

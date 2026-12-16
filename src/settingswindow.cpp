@@ -4,6 +4,9 @@
 #include "watcher.h"
 
 #include <QCheckBox>
+#include <QColorDialog>
+#include <QPainter>
+#include <QPixmap>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -19,6 +22,23 @@
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QVBoxLayout>
+
+namespace {
+// A colour button: shows the colour as a swatch and keeps it as "#rrggbb" in the "color" property
+void setButtonColor(QPushButton *button, const QString &color)
+{
+    QPixmap swatch(28, 18);
+    swatch.fill(Qt::transparent);
+    QPainter painter(&swatch);
+    painter.setPen(button->palette().color(QPalette::Mid));
+    painter.setBrush(QColor(color));
+    painter.drawRoundedRect(swatch.rect().adjusted(0, 0, -1, -1), 3, 3);
+    painter.end();
+    button->setIcon(QIcon(swatch));
+    button->setIconSize(swatch.size());
+    button->setProperty("color", color);
+}
+}
 
 SettingsWindow::SettingsWindow(QWidget *parent)
     : QWidget(parent)
@@ -71,6 +91,34 @@ SettingsWindow::SettingsWindow(QWidget *parent)
         }
     });
     connect(m_folder, &QLineEdit::editingFinished, this, &SettingsWindow::saverChanged);
+
+    m_messageRow = new QWidget(this);
+    auto *messageLayout = new QHBoxLayout(m_messageRow);
+    messageLayout->setContentsMargins(0, 0, 0, 0);
+    messageLayout->addWidget(new QLabel(QStringLiteral("Text:"), m_messageRow));
+    m_message = new QLineEdit(settings.message, m_messageRow);
+    m_message->setMaxLength(Settings::MaxMessageLength);
+    m_message->setPlaceholderText(QStringLiteral("Chameleon"));
+    messageLayout->addWidget(m_message, 1);
+    m_backgroundColor = new QPushButton(QStringLiteral("Background…"), m_messageRow);
+    m_textColor = new QPushButton(QStringLiteral("Text Colour…"), m_messageRow);
+    setButtonColor(m_backgroundColor, settings.backgroundColor);
+    setButtonColor(m_textColor, settings.textColor);
+    messageLayout->addWidget(m_backgroundColor);
+    messageLayout->addWidget(m_textColor);
+    right->addWidget(m_messageRow);
+    for (QPushButton *button : {m_backgroundColor, m_textColor}) {
+        connect(button, &QPushButton::clicked, this, [this, button] {
+            const QColor chosen = QColorDialog::getColor(QColor(button->property("color").toString()), this,
+                                                         button == m_backgroundColor ? QStringLiteral("Background Colour")
+                                                                                     : QStringLiteral("Text Colour"));
+            if (chosen.isValid()) {
+                setButtonColor(button, chosen.name());
+                saverChanged();
+            }
+        });
+    }
+    connect(m_message, &QLineEdit::editingFinished, this, &SettingsWindow::saverChanged);
 
     auto *timing = new QHBoxLayout();
     m_enabled = new QCheckBox(QStringLiteral("Start the screen saver after"), this);
@@ -142,6 +190,10 @@ Settings SettingsWindow::current() const
     const QString folder = m_folder->text().trimmed();
     const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
     settings.photoFolder = folder == pictures ? QString() : folder;
+    const QString message = m_message->text().simplified();
+    settings.message = message.isEmpty() ? QStringLiteral("Chameleon") : message;
+    settings.backgroundColor = m_backgroundColor->property("color").toString();
+    settings.textColor = m_textColor->property("color").toString();
     return settings;
 }
 
@@ -154,6 +206,7 @@ void SettingsWindow::saverChanged()
     }
     m_description->setText(saver->description);
     m_folderRow->setVisible(saver->id == QLatin1String("photos"));
+    m_messageRow->setVisible(saver->id == QLatin1String("message"));
     setSaverContext(m_preview->rootContext(), settings, true);
     m_preview->setSource(QUrl());          // start the saver afresh (Photo Frame rereads its folder)
     m_preview->setSource(QUrl(saver->qml));

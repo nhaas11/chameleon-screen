@@ -10,6 +10,8 @@ screen saver fills every monitor. Any key, click or mouse movement ends it.
 
 - **Aurora**: soft glows and translucent ribbons of colour that drift and slowly change hue.
 - **Drifting Clock**: a large clock and date that glide around the screen, so nothing stays in one place.
+- **Message**: your own text (at first "Chameleon") gliding across the screen at a new height on
+  every pass, in the text and background colours you choose.
 - **Photo Frame**: pictures from a folder you choose (your Pictures folder at first), in random order,
   each zooming in slowly and cross-fading to the next. JPEG, PNG, WebP, AVIF and HEIC.
 

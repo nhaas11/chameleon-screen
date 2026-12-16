@@ -32,6 +32,10 @@ private:
     QQuickWidget *m_preview = nullptr;
     QLabel *m_description = nullptr;
     QWidget *m_folderRow = nullptr;
+    QWidget *m_messageRow = nullptr;
+    QLineEdit *m_message = nullptr;
+    QPushButton *m_backgroundColor = nullptr;
+    QPushButton *m_textColor = nullptr;
     QLineEdit *m_folder = nullptr;
     QSpinBox *m_minutes = nullptr;
     QCheckBox *m_enabled = nullptr;

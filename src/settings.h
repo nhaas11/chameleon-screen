@@ -24,6 +24,11 @@ struct Settings {
     QString saver = QStringLiteral("aurora");
     int minutes = 3;              // idle time before the saver starts
     QString photoFolder;          // Photo Frame's pictures; empty: the user's Pictures folder
+    QString message = QStringLiteral("Chameleon");        // Message's text
+    QString backgroundColor = QStringLiteral("#0c2d2f");  // Message's colours, #rrggbb
+    QString textColor = QStringLiteral("#9be7c4");
+
+    static constexpr int MaxMessageLength = 200;
 
     static QString path();        // ~/.config/chameleon-screen/settings.ini
     static Settings load(const QString &file = path());

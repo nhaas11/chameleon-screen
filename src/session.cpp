@@ -15,6 +15,10 @@ void setSaverContext(QQmlContext *context, const Settings &settings, bool previe
     context->setContextProperty(QStringLiteral("photoFolder"),
                                 QUrl::fromLocalFile(settings.photoFolderOrDefault()));
     context->setContextProperty(QStringLiteral("isPreview"), preview);
+    context->setContextProperty(QStringLiteral("messageText"),
+                                settings.message.isEmpty() ? QStringLiteral("Chameleon") : settings.message);
+    context->setContextProperty(QStringLiteral("backgroundColor"), settings.backgroundColor);
+    context->setContextProperty(QStringLiteral("textColor"), settings.textColor);
 }
 
 SaverSession::SaverSession(const Settings &settings, QObject *parent)

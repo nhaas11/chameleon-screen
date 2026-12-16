@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(chameleon-screen VERSION 0.1 LANGUAGES CXX)
+project(chameleon-screen VERSION 0.2 LANGUAGES CXX)
 
 set(QT_MIN_VERSION 6.5)
 set(KF_MIN_VERSION 6.0)
@@ -22,7 +22,7 @@ target_link_libraries(chameleon-screen-core PUBLIC Qt6::Core KF6::ConfigCore)
 add_executable(chameleon-screen
     src/main.cpp src/session.cpp src/watcher.cpp src/settingswindow.cpp)
 qt_add_resources(chameleon-screen "savers" PREFIX "/" FILES
-    qml/Aurora.qml qml/Clock.qml qml/Photos.qml)
+    qml/Aurora.qml qml/Clock.qml qml/Message.qml qml/Photos.qml)
 target_compile_definitions(chameleon-screen PRIVATE CHAMELEON_SCREEN_VERSION="${PROJECT_VERSION}")
 target_link_libraries(chameleon-screen PRIVATE chameleon-screen-core
     Qt6::DBus Qt6::Network Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickWidgets KF6::IdleTime)
