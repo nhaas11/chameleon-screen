@@ -22,8 +22,9 @@ screen saver fills every monitor. Any key, click or mouse movement ends it.
 ## Use
 
 Open **Chameleon Screen** from the application menu. Pick a screen saver to see it in the preview,
-or press **Preview Full Screen**. Tick **Start the screen saver after**, choose the minutes and press
-**Apply**. It starts at once and after every login.
+or press **Preview Full Screen**. Turn on **Start the screen saver**, choose the minutes and press
+**Apply**. It starts at once and after every login. Closing the window with changes not applied asks
+whether to apply them.
 
 - It doesn't start while something keeps the screen on, such as a video playing in a browser or a
   game, and it closes when the screen locks.
@@ -36,13 +37,15 @@ or press **Preview Full Screen**. Tick **Start the screen saver after**, choose 
 `chameleon-screen --watch` runs from `~/.config/autostart/chameleon-screen-watcher.desktop` (Apply
 writes or removes it). It uses KDE's idle detection (KIdleTime), asks Plasma's power management
 whether anything keeps the screen on, and asks the lock screen whether it is active. The screen savers
-are Qt Quick (QML) scenes, one full-screen window per monitor. Settings are in
+are Qt Quick (QML) scenes, one full-screen window per monitor. The settings window is Kirigami and
+Kirigami Addons (`qml/Settings.qml`), in the style of the other Chameleon Tweaks apps. Settings are in
 `~/.config/chameleon-screen/settings.ini`.
 
 ## Build
 
 ```sh
 sudo zypper install cmake gcc-c++ kf6-extra-cmake-modules kf6-kconfig-devel kf6-kidletime-devel qt6-base-devel qt6-declarative-devel
+# to run the settings window: kf6-kirigami-imports kf6-qqc2-desktop-style kirigami-addons6
 cmake -S . -B build -DBUILD_TESTING=ON && cmake --build build && (cd build && ctest)
 ```
 

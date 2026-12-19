@@ -3,281 +3,264 @@
 #include "session.h"
 #include "watcher.h"
 
-#include <QCheckBox>
 #include <QColorDialog>
-#include <QComboBox>
-#include <QPainter>
-#include <QPixmap>
 #include <QCoreApplication>
-#include <QDialogButtonBox>
 #include <QFileDialog>
-#include <QHBoxLayout>
-#include <QLabel>
-#include <QLineEdit>
-#include <QListWidget>
-#include <QMessageBox>
 #include <QProcess>
-#include <QPushButton>
+#include <QQmlApplicationEngine>
 #include <QQmlContext>
-#include <QQuickWidget>
-#include <QSpinBox>
 #include <QStandardPaths>
-#include <QVBoxLayout>
+#include <QUrl>
 
 namespace {
-// A colour button: shows the colour as a swatch and keeps it as "#rrggbb" in the "color" property
-void setButtonColor(QPushButton *button, const QString &color)
-{
-    QPixmap swatch(28, 18);
-    swatch.fill(Qt::transparent);
-    QPainter painter(&swatch);
-    painter.setPen(button->palette().color(QPalette::Mid));
-    painter.setBrush(QColor(color));
-    painter.drawRoundedRect(swatch.rect().adjusted(0, 0, -1, -1), 3, 3);
-    painter.end();
-    button->setIcon(QIcon(swatch));
-    button->setIconSize(swatch.size());
-    button->setProperty("color", color);
-}
+struct GeckoSize {
+    const char *name;
+    int percent;
+};
+constexpr GeckoSize GeckoSizes[] = {{"Small", 70}, {"Normal", 100}, {"Large", 150}, {"Extra Large", 220}};
+constexpr int GeckoSizeCount = int(std::size(GeckoSizes));
 }
 
-SettingsWindow::SettingsWindow(QWidget *parent)
-    : QWidget(parent)
+SettingsBackend::SettingsBackend(const Settings &settings, QObject *parent)
+    : QObject(parent)
+    , m_settings(settings)
+    , m_saved(settings)
+    , m_lockMinutes(plasmaLockMinutes())
 {
-    setWindowTitle(QStringLiteral("Chameleon Screen"));
-    const Settings settings = Settings::load();
+    if (!saverById(m_settings.saver)) {
+        m_settings.saver = savers().constFirst().id;
+    }
+    // Show the saved Gecko size as the nearest one in the list, as the window offers only those
+    m_settings.geckoSize = GeckoSizes[geckoIndex()].percent;
+    m_saved = m_settings;
+}
 
-    auto *layout = new QVBoxLayout(this);
-    auto *top = new QHBoxLayout();
-    layout->addLayout(top, 1);
+SettingsBackend::~SettingsBackend() = default;
 
-    m_list = new QListWidget(this);
-    m_list->setMaximumWidth(220);
+void SettingsBackend::setPreviewContext(QQmlContext *context)
+{
+    m_context = context;
+    setSaverContext(m_context, m_settings, true);
+}
+
+QString SettingsBackend::appName() const
+{
+    return QStringLiteral("Chameleon Screen");
+}
+
+QString SettingsBackend::version() const
+{
+    return QStringLiteral(CHAMELEON_SCREEN_VERSION);
+}
+
+QVariantList SettingsBackend::saverList() const
+{
+    QVariantList list;
     for (const Saver &saver : savers()) {
-        auto *item = new QListWidgetItem(saver.name, m_list);
-        item->setData(Qt::UserRole, saver.id);
-        item->setToolTip(saver.description);
-        if (saver.id == settings.saver) {
-            m_list->setCurrentItem(item);
+        list << QVariantMap{{QStringLiteral("id"), saver.id}, {QStringLiteral("name"), saver.name},
+                            {QStringLiteral("description"), saver.description}};
+    }
+    return list;
+}
+
+QVariantList SettingsBackend::geckoSizes() const
+{
+    QVariantList list;
+    for (const GeckoSize &size : GeckoSizes) {
+        list << QString::fromLatin1(size.name);
+    }
+    return list;
+}
+
+void SettingsBackend::update(bool restartPreview)
+{
+    if (m_context) {
+        setSaverContext(m_context, m_settings, true);
+    }
+    Q_EMIT changed();
+    if (restartPreview) {
+        Q_EMIT previewChanged();
+    }
+}
+
+void SettingsBackend::setSaver(const QString &id)
+{
+    if (id == m_settings.saver || !saverById(id)) {
+        return;
+    }
+    m_settings.saver = id;
+    update(true);
+}
+
+int SettingsBackend::saverIndex() const
+{
+    for (int i = 0; i < savers().size(); ++i) {
+        if (savers().at(i).id == m_settings.saver) {
+            return i;
         }
     }
-    top->addWidget(m_list);
+    return 0;
+}
 
-    auto *right = new QVBoxLayout();
-    top->addLayout(right, 1);
-    m_preview = new QQuickWidget(this);
-    m_preview->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    m_preview->setClearColor(Qt::black);
-    m_preview->setMinimumSize(480, 270);
-    right->addWidget(m_preview, 1);
-    m_description = new QLabel(this);
-    m_description->setWordWrap(true);
-    right->addWidget(m_description);
+QString SettingsBackend::saverQml() const
+{
+    const Saver *saver = saverById(m_settings.saver);
+    return saver ? saver->qml : QString();
+}
 
-    m_folderRow = new QWidget(this);
-    auto *folderLayout = new QHBoxLayout(m_folderRow);
-    folderLayout->setContentsMargins(0, 0, 0, 0);
-    folderLayout->addWidget(new QLabel(QStringLiteral("Pictures from:"), m_folderRow));
-    m_folder = new QLineEdit(settings.photoFolderOrDefault(), m_folderRow);
-    folderLayout->addWidget(m_folder, 1);
-    auto *browse = new QPushButton(QIcon::fromTheme(QStringLiteral("document-open-folder")),
-                                   QStringLiteral("Choose…"), m_folderRow);
-    folderLayout->addWidget(browse);
-    right->addWidget(m_folderRow);
-    connect(browse, &QPushButton::clicked, this, [this] {
-        const QString folder = QFileDialog::getExistingDirectory(this, QStringLiteral("Folder with Pictures"), m_folder->text());
-        if (!folder.isEmpty()) {
-            m_folder->setText(folder);
-            saverChanged();
-        }
-    });
-    connect(m_folder, &QLineEdit::editingFinished, this, &SettingsWindow::saverChanged);
+QString SettingsBackend::saverDescription() const
+{
+    const Saver *saver = saverById(m_settings.saver);
+    return saver ? saver->description : QString();
+}
 
-    m_messageRow = new QWidget(this);
-    auto *messageLayout = new QHBoxLayout(m_messageRow);
-    messageLayout->setContentsMargins(0, 0, 0, 0);
-    messageLayout->addWidget(new QLabel(QStringLiteral("Text:"), m_messageRow));
-    m_message = new QLineEdit(settings.message, m_messageRow);
-    m_message->setMaxLength(Settings::MaxMessageLength);
-    m_message->setPlaceholderText(QStringLiteral("Chameleon"));
-    messageLayout->addWidget(m_message, 1);
-    m_backgroundColor = new QPushButton(QStringLiteral("Background…"), m_messageRow);
-    m_textColor = new QPushButton(QStringLiteral("Text Colour…"), m_messageRow);
-    setButtonColor(m_backgroundColor, settings.backgroundColor);
-    setButtonColor(m_textColor, settings.textColor);
-    messageLayout->addWidget(m_backgroundColor);
-    messageLayout->addWidget(m_textColor);
-    right->addWidget(m_messageRow);
-    for (QPushButton *button : {m_backgroundColor, m_textColor}) {
-        connect(button, &QPushButton::clicked, this, [this, button] {
-            const QColor chosen = QColorDialog::getColor(QColor(button->property("color").toString()), this,
-                                                         button == m_backgroundColor ? QStringLiteral("Background Colour")
-                                                                                     : QStringLiteral("Text Colour"));
-            if (chosen.isValid()) {
-                setButtonColor(button, chosen.name());
-                saverChanged();
-            }
-        });
+void SettingsBackend::setEnabled(bool on)
+{
+    if (on != m_settings.enabled) {
+        m_settings.enabled = on;
+        update(false);
     }
-    connect(m_message, &QLineEdit::editingFinished, this, &SettingsWindow::saverChanged);
+}
 
-    m_geckoRow = new QWidget(this);
-    auto *geckoLayout = new QHBoxLayout(m_geckoRow);
-    geckoLayout->setContentsMargins(0, 0, 0, 0);
-    geckoLayout->addWidget(new QLabel(QStringLiteral("Gecko size:"), m_geckoRow));
-    m_geckoSize = new QComboBox(m_geckoRow);
-    const QList<QPair<QString, int>> sizes = {{QStringLiteral("Small"), 70}, {QStringLiteral("Normal"), 100},
-                                              {QStringLiteral("Large"), 150}, {QStringLiteral("Extra Large"), 220}};
-    for (const auto &[name, percent] : sizes) {
-        m_geckoSize->addItem(name, percent);
+void SettingsBackend::setMinutes(int minutes)
+{
+    minutes = qBound(int(Settings::MinMinutes), minutes, int(Settings::MaxMinutes));
+    if (minutes != m_settings.minutes) {
+        m_settings.minutes = minutes;
+        update(false);
     }
-    // the saved size, or the nearest one in the list
+}
+
+void SettingsBackend::setPhotoFolder(const QString &folder)
+{
+    const QString trimmed = folder.trimmed();
+    const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    const QString value = trimmed == pictures ? QString() : trimmed;
+    if (value != m_settings.photoFolder) {
+        m_settings.photoFolder = value;
+        update(true);    // Photo Frame rereads its folder
+    }
+}
+
+void SettingsBackend::setMessage(const QString &text)
+{
+    QString value = text.simplified().left(Settings::MaxMessageLength);
+    if (value.isEmpty()) {
+        value = QStringLiteral("Chameleon");
+    }
+    if (value != m_settings.message) {
+        m_settings.message = value;
+        update(true);
+    }
+}
+
+int SettingsBackend::geckoIndex() const
+{
     int nearest = 1;
-    for (int i = 0; i < sizes.size(); ++i) {
-        if (qAbs(sizes[i].second - settings.geckoSize) < qAbs(sizes[nearest].second - settings.geckoSize)) {
+    for (int i = 0; i < GeckoSizeCount; ++i) {
+        if (qAbs(GeckoSizes[i].percent - m_settings.geckoSize) < qAbs(GeckoSizes[nearest].percent - m_settings.geckoSize)) {
             nearest = i;
         }
     }
-    m_geckoSize->setCurrentIndex(nearest);
-    geckoLayout->addWidget(m_geckoSize);
-    geckoLayout->addStretch();
-    right->addWidget(m_geckoRow);
-    connect(m_geckoSize, &QComboBox::currentIndexChanged, this, &SettingsWindow::saverChanged);
-
-    auto *timing = new QHBoxLayout();
-    m_enabled = new QCheckBox(QStringLiteral("Start the screen saver after"), this);
-    m_enabled->setChecked(settings.enabled);
-    m_minutes = new QSpinBox(this);
-    m_minutes->setRange(Settings::MinMinutes, Settings::MaxMinutes);
-    m_minutes->setValue(settings.minutes);
-    m_minutes->setSuffix(QStringLiteral(" minutes"));
-    timing->addWidget(m_enabled);
-    timing->addWidget(m_minutes);
-    timing->addWidget(new QLabel(QStringLiteral("without keyboard or mouse use"), this));
-    timing->addStretch();
-    layout->addLayout(timing);
-
-    auto *lockRow = new QHBoxLayout();
-    m_lockWarning = new QLabel(this);
-    m_lockWarning->setWordWrap(true);
-    lockRow->addWidget(m_lockWarning, 1);
-    auto *lockSettings = new QPushButton(QIcon::fromTheme(QStringLiteral("system-lock-screen")),
-                                         QStringLiteral("Screen Locking Settings…"), this);
-    lockRow->addWidget(lockSettings);
-    layout->addLayout(lockRow);
-    connect(lockSettings, &QPushButton::clicked, this, [] {
-        QProcess::startDetached(QStringLiteral("systemsettings"), {QStringLiteral("kcm_screenlocker")});
-    });
-
-    auto *note = new QLabel(QStringLiteral(
-        "It doesn't start while something keeps the screen on, such as a video playing in a browser, "
-        "and it closes when the screen locks. Plasma's own lock screen and screen turn-off still happen "
-        "at the times set in System Settings."), this);
-    note->setWordWrap(true);
-    note->setEnabled(false);
-    layout->addWidget(note);
-
-    m_status = new QLabel(this);
-    layout->addWidget(m_status);
-
-    auto *buttons = new QDialogButtonBox(this);
-    auto *fullScreen = buttons->addButton(QStringLiteral("Preview Full Screen"), QDialogButtonBox::ActionRole);
-    fullScreen->setIcon(QIcon::fromTheme(QStringLiteral("view-fullscreen")));
-    buttons->addButton(QDialogButtonBox::Apply);
-    buttons->addButton(QDialogButtonBox::Close);
-    layout->addWidget(buttons);
-    connect(fullScreen, &QPushButton::clicked, this, &SettingsWindow::previewFullScreen);
-    connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, &SettingsWindow::apply);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QWidget::close);
-
-    connect(m_list, &QListWidget::currentRowChanged, this, &SettingsWindow::saverChanged);
-    connect(m_minutes, &QSpinBox::valueChanged, this, &SettingsWindow::updateLockWarning);
-    connect(m_enabled, &QCheckBox::toggled, this, &SettingsWindow::updateLockWarning);
-    connect(m_enabled, &QCheckBox::toggled, m_minutes, &QWidget::setEnabled);
-    m_minutes->setEnabled(m_enabled->isChecked());
-    if (!m_list->currentItem()) {
-        m_list->setCurrentRow(0);
-    }
-    saverChanged();
-    updateLockWarning();
-    resize(820, 560);
+    return nearest;
 }
 
-Settings SettingsWindow::current() const
+void SettingsBackend::setGeckoIndex(int index)
 {
-    Settings settings;
-    settings.enabled = m_enabled->isChecked();
-    settings.minutes = m_minutes->value();
-    if (m_list->currentItem()) {
-        settings.saver = m_list->currentItem()->data(Qt::UserRole).toString();
-    }
-    const QString folder = m_folder->text().trimmed();
-    const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-    settings.photoFolder = folder == pictures ? QString() : folder;
-    const QString message = m_message->text().simplified();
-    settings.message = message.isEmpty() ? QStringLiteral("Chameleon") : message;
-    settings.backgroundColor = m_backgroundColor->property("color").toString();
-    settings.textColor = m_textColor->property("color").toString();
-    settings.geckoSize = m_geckoSize->currentData().toInt();
-    return settings;
-}
-
-void SettingsWindow::saverChanged()
-{
-    const Settings settings = current();
-    const Saver *saver = saverById(settings.saver);
-    if (!saver) {
+    if (index < 0 || index >= GeckoSizeCount || GeckoSizes[index].percent == m_settings.geckoSize) {
         return;
     }
-    m_description->setText(saver->description);
-    m_folderRow->setVisible(saver->id == QLatin1String("photos"));
-    m_messageRow->setVisible(saver->id == QLatin1String("message"));
-    m_geckoRow->setVisible(saver->id == QLatin1String("gecko"));
-    setSaverContext(m_preview->rootContext(), settings, true);
-    m_preview->setSource(QUrl());          // start the saver afresh (Photo Frame rereads its folder)
-    m_preview->setSource(QUrl(saver->qml));
+    m_settings.geckoSize = GeckoSizes[index].percent;
+    update(true);
 }
 
-void SettingsWindow::updateLockWarning()
+bool SettingsBackend::dirty() const
 {
-    const int lock = plasmaLockMinutes();
-    if (m_enabled->isChecked() && lock > 0 && m_minutes->value() >= lock) {
-        m_lockWarning->setText(QStringLiteral(
-            "<b>Plasma locks the screen after %1 minutes</b>, before the screen saver would start. "
-            "Choose fewer minutes here, or lock later in Screen Locking settings.").arg(lock));
-    } else if (lock > 0) {
-        m_lockWarning->setText(QStringLiteral("Plasma locks the screen after %1 minutes.").arg(lock));
-    } else {
-        m_lockWarning->setText(QStringLiteral("Plasma doesn't lock the screen by itself."));
+    const Settings &a = m_settings;
+    const Settings &b = m_saved;
+    return a.enabled != b.enabled || a.saver != b.saver || a.minutes != b.minutes || a.photoFolder != b.photoFolder
+        || a.message != b.message || a.backgroundColor != b.backgroundColor || a.textColor != b.textColor
+        || a.geckoSize != b.geckoSize;
+}
+
+Settings SettingsBackend::current() const
+{
+    return m_settings;
+}
+
+void SettingsBackend::chooseFolder()
+{
+    const QString folder = QFileDialog::getExistingDirectory(nullptr, QStringLiteral("Folder with Pictures"), photoFolder());
+    if (!folder.isEmpty()) {
+        setPhotoFolder(folder);
     }
 }
 
-void SettingsWindow::previewFullScreen()
+void SettingsBackend::chooseColor(const QString &which)
+{
+    const bool background = which == QLatin1String("background");
+    QString &color = background ? m_settings.backgroundColor : m_settings.textColor;
+    const QColor chosen = QColorDialog::getColor(QColor(color), nullptr,
+                                                 background ? QStringLiteral("Background Colour") : QStringLiteral("Text Colour"));
+    if (chosen.isValid() && chosen.name() != color) {
+        color = chosen.name();
+        update(true);
+    }
+}
+
+void SettingsBackend::previewFullScreen()
 {
     // Uses the choices in the window, saved or not; any key, click or mouse movement ends it
     delete m_fullPreview;
-    m_fullPreview = new SaverSession(current(), this);
+    m_fullPreview = new SaverSession(m_settings, this);
     m_fullPreview->show();
 }
 
-void SettingsWindow::apply()
+void SettingsBackend::openLockSettings()
 {
-    const Settings settings = current();
-    if (!settings.save()) {
-        QMessageBox::warning(this, windowTitle(), QStringLiteral("The settings couldn't be saved to %1.").arg(Settings::path()));
-        return;
+    QProcess::startDetached(QStringLiteral("systemsettings"), {QStringLiteral("kcm_screenlocker")});
+}
+
+void SettingsBackend::refreshLock()
+{
+    const int lock = plasmaLockMinutes();
+    if (lock != m_lockMinutes) {
+        m_lockMinutes = lock;
+        Q_EMIT lockMinutesChanged();
     }
+}
+
+bool SettingsBackend::apply()
+{
+    if (!m_settings.save()) {
+        Q_EMIT notice(QStringLiteral("The settings couldn't be saved to %1.").arg(Settings::path()), QStringLiteral("error"));
+        return false;
+    }
+    m_saved = m_settings;
+    Q_EMIT changed();
     const QString program = QCoreApplication::applicationFilePath();
-    if (!setAutostart(settings.enabled, program)) {
-        QMessageBox::warning(this, windowTitle(), QStringLiteral("The login entry %1 couldn't be changed.").arg(autostartPath()));
+    if (!setAutostart(m_settings.enabled, program)) {
+        Q_EMIT notice(QStringLiteral("The login entry %1 couldn't be changed.").arg(autostartPath()), QStringLiteral("warning"));
+        return false;
     }
-    if (settings.enabled) {
+    if (m_settings.enabled) {
         // A new watcher replaces a running one, so the new settings apply now
         QProcess::startDetached(program, {QStringLiteral("--watch")});
-        m_status->setText(QStringLiteral("Saved. The screen saver starts after %1 minutes without input, also after the next login.")
-                              .arg(settings.minutes));
+        Q_EMIT notice(QStringLiteral("Saved. The screen saver starts after %1 minutes without input, also after the next login.")
+                          .arg(m_settings.minutes),
+                      QStringLiteral("positive"));
     } else {
         Watcher::stopRunning();
-        m_status->setText(QStringLiteral("Saved. The screen saver is turned off."));
+        Q_EMIT notice(QStringLiteral("Saved. The screen saver is turned off."), QStringLiteral("positive"));
     }
+    return true;
+}
+
+bool showSettingsWindow(QQmlApplicationEngine &engine, SettingsBackend &backend)
+{
+    // The savers read their values from the root context, in the preview as when they run
+    backend.setPreviewContext(engine.rootContext());
+    engine.setInitialProperties({{QStringLiteral("backend"), QVariant::fromValue(&backend)}});
+    engine.load(QUrl(QStringLiteral("qrc:/qml/Settings.qml")));
+    return !engine.rootObjects().isEmpty();
 }

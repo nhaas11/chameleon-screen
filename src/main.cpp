@@ -11,10 +11,16 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QIcon>
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
 #include <QTimer>
 
 int main(int argc, char **argv)
 {
+    // Plasma's look for the settings window's controls, unless the user chose another style
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
+        qputenv("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop");
+    }
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Chameleon Screen"));
     app.setApplicationVersion(QStringLiteral(CHAMELEON_SCREEN_VERSION));
@@ -64,7 +70,20 @@ int main(int argc, char **argv)
         return app.exec();
     }
 
-    SettingsWindow window;
-    window.show();
+    SettingsBackend backend;
+    QQmlApplicationEngine engine;
+    if (!showSettingsWindow(engine, backend)) {
+        qWarning("The settings window couldn't be loaded. Are kf6-kirigami-imports and kirigami-addons6 installed?");
+        return 1;
+    }
+    // For automated tests: save a picture of the window shortly before quitting
+    const QString grab = qEnvironmentVariable("CHAMELEON_SCREEN_GRAB");
+    if (quitAfter > 0 && !grab.isEmpty()) {
+        QTimer::singleShot(qMax(0, quitAfter - 300), &app, [&engine, grab] {
+            if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst())) {
+                window->grabWindow().save(grab);
+            }
+        });
+    }
     return app.exec();
 }
