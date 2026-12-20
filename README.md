@@ -19,6 +19,31 @@ screen saver fills every monitor. Any key, click or mouse movement ends it.
 - **Photo Frame**: pictures from a folder you choose (your Pictures folder at first), in random order,
   each zooming in slowly and cross-fading to the next. JPEG, PNG, WebP, AVIF and HEIC.
 
+## Install
+
+With Chameleon Tweaks: open it and click Install next to Chameleon Screen. Or:
+
+```
+sudo zypper install chameleon-screen
+```
+
+(after adding the Chameleon Tweaks repository; see its README).
+
+On **Kalpa** (also Aeon and MicroOS), the system is read-only and changes only through
+`transactional-update`. Add the repository and install in the same new snapshot, then restart:
+
+```
+sudo transactional-update run zypper addrepo --refresh https://download.opensuse.org/repositories/home:/nhaas1234:/ChameleonTweaks/openSUSE_Tumbleweed/home:nhaas1234:ChameleonTweaks.repo
+sudo transactional-update --continue pkg install chameleon-screen
+sudo reboot
+```
+
+Answer **a** (always trust) to the signing-key question. Updates come with the system's own
+automatic updates. (The Chameleon Tweaks app can't install apps on read-only systems yet.)
+
+Chameleon Screen keeps its settings and its login entry in your home folder, so nothing else changes
+on Kalpa.
+
 ## Use
 
 Open **Chameleon Screen** from the application menu. Pick a screen saver to see it in the preview,
